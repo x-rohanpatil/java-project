@@ -100,14 +100,14 @@
   <script src="/js/api.js"></script>
   <script src="/js/layout.js"></script>
   <script>
+    let allClients = [];
+    const modal = document.getElementById("client-modal");
+    const modalError = document.getElementById("modal-error");
+
     if (requireAuth()) {
       renderAppShell("clients");
       loadClients();
     }
-
-    let allClients = [];
-    const modal = document.getElementById("client-modal");
-    const modalError = document.getElementById("modal-error");
 
     async function loadClients() {
       try {
