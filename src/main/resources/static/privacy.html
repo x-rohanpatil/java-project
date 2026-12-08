@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy | InvoiceDesk</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+    <main class="main-content" style="max-width:760px;">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Privacy Policy</h1>
+          <p class="page-subtitle">Placeholder policy page for InvoiceDesk academic project.</p>
+        </div>
+      </div>
+      <div class="panel" style="display:flex; flex-direction:column; gap:14px;">
+        <p>InvoiceDesk stores account credentials using BCrypt password hashing and authenticates API requests using signed JSON Web Tokens (JWT).</p>
+        <p>Client records, invoices, payment details, and reminder logs are scoped strictly to the authenticated account owner and are never shared across users.</p>
+        <p>Uploaded business logos and payment details are used solely to render invoice previews and downloadable PDF documents.</p>
+        <p><a href="/index.html">Return to home page</a></p>
+      </div>
+    </main>
+    <div id="app-footer"></div>
+  </div>
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>renderAppShell("privacy");</script>
+</body>
+</html>

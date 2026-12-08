@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | InvoiceDesk</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Ledger Overview</h1>
+          <p class="page-subtitle">Monthly earnings, open balances, and overdue client follow-ups.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="run-reminders-btn">Run reminder check</button>
+          <a href="/invoice-builder.html" class="btn btn-primary btn-sm">New invoice</a>
+        </div>
+      </div>
+
+      <!-- Metric Strip (skeletons shown initially) -->
+      <section class="metric-strip" id="metric-strip">
+        <div class="metric-card">
+          <div class="skeleton skeleton-line" style="width:55%;"></div>
+          <div class="skeleton skeleton-line lg"></div>
+          <div class="skeleton skeleton-line" style="width:45%;"></div>
+        </div>
+        <div class="metric-card">
+          <div class="skeleton skeleton-line" style="width:55%;"></div>
+          <div class="skeleton skeleton-line lg"></div>
+          <div class="skeleton skeleton-line" style="width:45%;"></div>
+        </div>
+        <div class="metric-card">
+          <div class="skeleton skeleton-line" style="width:55%;"></div>
+          <div class="skeleton skeleton-line lg"></div>
+          <div class="skeleton skeleton-line" style="width:45%;"></div>
+        </div>
+        <div class="metric-card">
+          <div class="skeleton skeleton-line" style="width:55%;"></div>
+          <div class="skeleton skeleton-line lg"></div>
+          <div class="skeleton skeleton-line" style="width:45%;"></div>
+        </div>
+      </section>
+
+      <section class="two-col-split">
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <div>
+              <h2 style="font-size:20px;">Collected Income (Last 6 Months)</h2>
+              <p class="field-hint" style="margin:2px 0 0;">Based on paid invoices by payment date.</p>
+            </div>
+          </div>
+          <div id="chart-skeleton" class="skeleton skeleton-chart"></div>
+          <div id="chart-wrap" class="hidden" style="height:260px; position:relative;">
+            <canvas id="income-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <div>
+              <h2 style="font-size:20px;">Top Overdue Clients</h2>
+              <p class="field-hint" style="margin:2px 0 0;">Ordered by outstanding overdue balance.</p>
+            </div>
+            <a href="/invoices.html?status=OVERDUE" class="field-hint">View all</a>
+          </div>
+
+          <div id="overdue-skeleton">
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line"></div>
+            <div class="skeleton skeleton-line"></div>
+          </div>
+
+          <div id="overdue-table-wrap" class="table-wrap hidden">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th class="text-right">Overdue</th>
+                  <th class="text-right">Days Late</th>
+                </tr>
+              </thead>
+              <tbody id="overdue-body"></tbody>
+            </table>
+          </div>
+          <p id="overdue-empty" class="page-subtitle hidden">No overdue client balances right now.</p>
+        </div>
+      </section>
+    </main>
+
+    <div id="app-footer"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    if (requireAuth()) {
+      renderAppShell("dashboard");
+      loadDashboard();
+    }
+
+    let incomeChart = null;
+
+    async function loadDashboard() {
+      try {
+        const data = await apiFetch("/api/dashboard");
+        renderMetrics(data);
+        renderChart(data.monthlyIncome || []);
+        renderOverdue(data.topOverdueClients || []);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderMetrics(data) {
+      const counts = data.statusCounts || {};
+      const strip = document.getElementById("metric-strip");
+      strip.innerHTML = `
+        <div class="metric-card">
+          <div class="metric-label">This Month Earnings</div>
+          <div class="metric-value">${formatINR(data.thisMonthEarnings)}</div>
+          <div class="metric-note">${counts.PAID || 0} paid invoices total</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Total Pending</div>
+          <div class="metric-value">${formatINR(data.totalPending)}</div>
+          <div class="metric-note">${counts.PENDING || 0} awaiting payment</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Total Overdue</div>
+          <div class="metric-value" style="color:var(--accent);">${formatINR(data.totalOverdue)}</div>
+          <div class="metric-note">${counts.OVERDUE || 0} past due date</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Invoice Status Mix</div>
+          <div class="metric-value">${(counts.DRAFT || 0) + (counts.PENDING || 0) + (counts.PAID || 0) + (counts.OVERDUE || 0)}</div>
+          <div class="metric-note">
+            Draft ${counts.DRAFT || 0}, Pending ${counts.PENDING || 0}, Paid ${counts.PAID || 0}, Overdue ${counts.OVERDUE || 0}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderChart(monthlyIncome) {
+      document.getElementById("chart-skeleton").classList.add("hidden");
+      document.getElementById("chart-wrap").classList.remove("hidden");
+
+      const ctx = document.getElementById("income-chart").getContext("2d");
+      if (incomeChart) incomeChart.destroy();
+
+      incomeChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: monthlyIncome.map((m) => m.monthLabel),
+          datasets: [{
+            label: "Earnings (INR)",
+            data: monthlyIncome.map((m) => Number(m.amount || 0)),
+            backgroundColor: "#9A3412",
+            borderRadius: 4,
+            barPercentage: 0.56
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => " " + formatINR(ctx.parsed.y)
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: "#57534E", font: { family: "'Plus Jakarta Sans', sans-serif", size: 12 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "#E6DFD1" },
+              ticks: {
+                color: "#57534E",
+                font: { family: "'JetBrains Mono', monospace", size: 11 },
+                callback: (val) => "Rs. " + Number(val).toLocaleString("en-IN")
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderOverdue(clients) {
+      document.getElementById("overdue-skeleton").classList.add("hidden");
+      const wrap = document.getElementById("overdue-table-wrap");
+      const empty = document.getElementById("overdue-empty");
+      const body = document.getElementById("overdue-body");
+
+      if (!clients.length) {
+        empty.classList.remove("hidden");
+        wrap.classList.add("hidden");
+        return;
+      }
+
+      empty.classList.add("hidden");
+      wrap.classList.remove("hidden");
+      body.innerHTML = clients.map((c) => `
+        <tr>
+          <td>
+            <div style="font-weight:600;">${escapeHtml(c.clientName)}</div>
+            <div class="field-hint">${c.overdueInvoices} invoice${c.overdueInvoices > 1 ? 's' : ''}</div>
+          </td>
+          <td class="text-right mono" style="color:var(--accent); font-weight:500;">${formatINR(c.overdueAmount)}</td>
+          <td class="text-right mono">${c.maxDaysLate}d</td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("run-reminders-btn").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+      try {
+        const res = await apiFetch("/api/reminders/run", { method: "POST" });
+        showToast(`Reminder check complete: ${res.overdueMarked} marked overdue, ${res.sentCount} sent, ${res.failedCount} failed.`);
+        loadDashboard();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run reminder check";
+      }
+    });
+  </script>
+</body>
+</html>

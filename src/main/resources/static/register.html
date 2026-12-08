@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account | InvoiceDesk</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <main class="auth-wrap">
+      <section class="auth-card" style="max-width:560px;">
+        <p class="workflow-step" style="margin-bottom:6px;">Workspace Setup</p>
+        <h1 style="font-size:28px; margin-bottom:6px;">Create your freelancer account</h1>
+        <p class="page-subtitle" style="margin-bottom:20px;">
+          Your business name and state determine GST calculation on every invoice.
+        </p>
+
+        <div id="register-error" class="alert alert-error hidden"></div>
+
+        <form id="register-form" class="form-grid">
+          <div class="form-field">
+            <label for="fullName">Full name</label>
+            <input type="text" id="fullName" required placeholder="Aarav Mehta">
+          </div>
+          <div class="form-field">
+            <label for="businessName">Business or studio name</label>
+            <input type="text" id="businessName" required placeholder="Mehta Web Consulting">
+          </div>
+          <div class="form-field">
+            <label for="email">Email address</label>
+            <input type="email" id="email" required placeholder="aarav@consulting.in">
+          </div>
+          <div class="form-field">
+            <label for="password">Password (min 6 characters)</label>
+            <input type="password" id="password" required minlength="6">
+          </div>
+          <div class="form-field">
+            <label for="state">Home state</label>
+            <select id="state" required></select>
+          </div>
+          <div class="form-field">
+            <label for="gstin">GSTIN (optional)</label>
+            <input type="text" id="gstin" maxlength="15" placeholder="27AADCM1234F1Z5" style="text-transform:uppercase;">
+          </div>
+          <div class="form-field full">
+            <label for="address">Business address (optional)</label>
+            <input type="text" id="address" placeholder="Street, city, PIN code">
+          </div>
+          <div class="form-field full">
+            <button type="submit" class="btn btn-primary" id="register-submit">Create account</button>
+          </div>
+        </form>
+
+        <p class="field-hint" style="margin-top:16px;">
+          Already registered? <a href="/login.html">Sign in instead</a>
+        </p>
+      </section>
+    </main>
+
+    <div id="app-footer"></div>
+  </div>
+
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    renderAppShell("register");
+    if (TokenStore.getToken()) {
+      window.location.href = "/dashboard.html";
+    }
+
+    populateStateSelect(document.getElementById("state"), "Maharashtra");
+
+    const errorEl = document.getElementById("register-error");
+    const submitBtn = document.getElementById("register-submit");
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorEl.classList.add("hidden");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Creating account...";
+
+      try {
+        const res = await apiFetch("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            fullName: document.getElementById("fullName").value.trim(),
+            businessName: document.getElementById("businessName").value.trim(),
+            email: document.getElementById("email").value.trim(),
+            password: document.getElementById("password").value,
+            state: document.getElementById("state").value,
+            gstin: document.getElementById("gstin").value.trim().toUpperCase(),
+            address: document.getElementById("address").value.trim()
+          })
+        });
+        TokenStore.saveSession(res);
+        window.location.href = "/dashboard.html";
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Create account";
+      }
+    });
+  </script>
+</body>
+</html>

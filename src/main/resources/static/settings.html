@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Business Settings | InvoiceDesk</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <main class="main-content" style="max-width:860px;">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Business &amp; Payment Settings</h1>
+          <p class="page-subtitle">Details saved here appear on your generated invoice PDFs and determine GST splits.</p>
+        </div>
+      </div>
+
+      <div id="settings-error" class="alert alert-error hidden"></div>
+
+      <form id="settings-form" class="panel" style="display:flex; flex-direction:column; gap:20px;">
+        <div>
+          <h2 style="font-size:20px; margin-bottom:12px;">Business Identity</h2>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="s-fullName">Full name</label>
+              <input type="text" id="s-fullName" required>
+            </div>
+            <div class="form-field">
+              <label for="s-businessName">Business name</label>
+              <input type="text" id="s-businessName" required>
+            </div>
+            <div class="form-field">
+              <label for="s-state">Home state</label>
+              <select id="s-state" required></select>
+            </div>
+            <div class="form-field">
+              <label for="s-gstin">GSTIN (optional)</label>
+              <input type="text" id="s-gstin" maxlength="15" style="text-transform:uppercase;">
+            </div>
+            <div class="form-field full">
+              <label for="s-address">Business address</label>
+              <textarea id="s-address" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border-hairline); padding-top:18px;">
+          <h2 style="font-size:20px; margin-bottom:12px;">Bank &amp; UPI Details</h2>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="s-bankName">Bank name</label>
+              <input type="text" id="s-bankName" placeholder="HDFC Bank">
+            </div>
+            <div class="form-field">
+              <label for="s-accountNumber">Account number</label>
+              <input type="text" id="s-accountNumber">
+            </div>
+            <div class="form-field">
+              <label for="s-ifscCode">IFSC code</label>
+              <input type="text" id="s-ifscCode" style="text-transform:uppercase;">
+            </div>
+            <div class="form-field">
+              <label for="s-upiId">UPI ID</label>
+              <input type="text" id="s-upiId" placeholder="name@okbank">
+            </div>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border-hairline); padding-top:18px;">
+          <h2 style="font-size:20px; margin-bottom:12px;">Logo &amp; Default Reminder Template</h2>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="s-logo-file">Business logo (PNG/JPEG, optional)</label>
+              <input type="file" id="s-logo-file" accept="image/png,image/jpeg">
+              <span class="field-hint">Stored in your profile and printed in the top-left of PDFs.</span>
+            </div>
+            <div class="form-field" style="justify-content:center;">
+              <div style="display:flex; align-items:center; gap:12px;">
+                <img id="s-logo-preview" src="" alt="Logo preview" class="hidden" style="max-height:48px; border:1px solid var(--border-hairline); padding:4px; background:var(--bg-paper);">
+                <button type="button" class="btn btn-secondary btn-sm hidden" id="clear-logo-btn">Remove logo</button>
+              </div>
+            </div>
+            <div class="form-field full">
+              <label for="s-template">Default reminder email template</label>
+              <textarea id="s-template" rows="5"></textarea>
+              <span class="field-hint">Placeholders: {{clientName}}, {{invoiceNumber}}, {{issueDate}}, {{dueDate}}, {{grandTotal}}, {{businessName}}</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary" id="save-settings-btn">Save settings</button>
+        </div>
+      </form>
+    </main>
+
+    <div id="app-footer"></div>
+  </div>
+
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    let currentLogoBase64 = "";
+
+    if (requireAuth()) {
+      renderAppShell("settings");
+      loadProfile();
+    }
+
+    async function loadProfile() {
+      try {
+        const p = await apiFetch("/api/profile");
+        document.getElementById("s-fullName").value = p.fullName || "";
+        document.getElementById("s-businessName").value = p.businessName || "";
+        populateStateSelect(document.getElementById("s-state"), p.state || "Maharashtra");
+        document.getElementById("s-gstin").value = p.gstin || "";
+        document.getElementById("s-address").value = p.address || "";
+        document.getElementById("s-bankName").value = p.bankName || "";
+        document.getElementById("s-accountNumber").value = p.accountNumber || "";
+        document.getElementById("s-ifscCode").value = p.ifscCode || "";
+        document.getElementById("s-upiId").value = p.upiId || "";
+        document.getElementById("s-template").value = p.defaultReminderTemplate || "";
+        setLogoPreview(p.logoBase64 || "");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function setLogoPreview(base64) {
+      currentLogoBase64 = base64 || "";
+      const img = document.getElementById("s-logo-preview");
+      const clearBtn = document.getElementById("clear-logo-btn");
+      if (currentLogoBase64) {
+        img.src = currentLogoBase64;
+        img.classList.remove("hidden");
+        clearBtn.classList.remove("hidden");
+      } else {
+        img.src = "";
+        img.classList.add("hidden");
+        clearBtn.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("s-logo-file").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > 450000) {
+        showToast("Please choose a logo smaller than 450 KB.", true);
+        e.target.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => setLogoPreview(reader.result);
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("clear-logo-btn").addEventListener("click", () => {
+      document.getElementById("s-logo-file").value = "";
+      setLogoPreview("");
+    });
+
+    document.getElementById("settings-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("settings-error");
+      errEl.classList.add("hidden");
+      const btn = document.getElementById("save-settings-btn");
+      btn.disabled = true;
+
+      try {
+        const updated = await apiFetch("/api/profile", {
+          method: "PUT",
+          body: JSON.stringify({
+            fullName: document.getElementById("s-fullName").value.trim(),
+            businessName: document.getElementById("s-businessName").value.trim(),
+            state: document.getElementById("s-state").value,
+            gstin: document.getElementById("s-gstin").value.trim().toUpperCase(),
+            address: document.getElementById("s-address").value.trim(),
+            bankName: document.getElementById("s-bankName").value.trim(),
+            accountNumber: document.getElementById("s-accountNumber").value.trim(),
+            ifscCode: document.getElementById("s-ifscCode").value.trim().toUpperCase(),
+            upiId: document.getElementById("s-upiId").value.trim(),
+            logoBase64: currentLogoBase64,
+            defaultReminderTemplate: document.getElementById("s-template").value
+          })
+        });
+        TokenStore.saveUser(updated);
+        renderAppShell("settings");
+        showToast("Settings saved.");
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

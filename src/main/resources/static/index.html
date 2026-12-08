@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InvoiceDesk | GST Invoicing for Indian Freelancers</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <main class="main-content">
+      <section class="landing-hero">
+        <div>
+          <p class="workflow-step" style="margin-bottom:10px;">GST Invoicing &amp; Payment Tracking</p>
+          <h1 class="landing-title">Create GST invoices, track payments, and follow up on time.</h1>
+          <p class="landing-lead">
+            InvoiceDesk gives independent developers, designers, and consultants one workspace to generate CGST, SGST, or IGST invoices as clean PDFs and send polite reminders before and after due dates.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px;">
+            <a href="/register.html" class="btn btn-primary" id="hero-primary-cta">Start invoicing</a>
+            <a href="/login.html" class="btn btn-secondary" id="hero-secondary-cta">Try demo workspace</a>
+          </div>
+          <p class="field-hint">
+            Supports 0%, 5%, 12%, 18%, and 28% GST slabs with automatic intra-state and inter-state tax splits.
+          </p>
+        </div>
+
+        <!-- Real interactive invoice preview -->
+        <div class="invoice-sheet" aria-label="Interactive GST invoice preview">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border-hairline);">
+            <div>
+              <span class="workflow-step">Interactive Preview</span>
+              <h2 style="font-size:20px; margin-top:2px;">Live GST Calculator</h2>
+            </div>
+            <span class="badge badge-PENDING mono" id="preview-regime-badge">Intra-State (CGST + SGST)</span>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:14px;">
+            <div class="form-field">
+              <label for="pv-freelancer-state">Your State</label>
+              <select id="pv-freelancer-state"></select>
+            </div>
+            <div class="form-field">
+              <label for="pv-client-state">Client State</label>
+              <select id="pv-client-state"></select>
+            </div>
+            <div class="form-field">
+              <label for="pv-gst-rate">GST Slab</label>
+              <select id="pv-gst-rate">
+                <option value="0">0% GST</option>
+                <option value="5">5% GST</option>
+                <option value="12">12% GST</option>
+                <option value="18" selected>18% GST</option>
+                <option value="28">28% GST</option>
+              </select>
+            </div>
+            <div class="form-field" style="justify-content:flex-end;">
+              <button type="button" class="btn btn-secondary btn-sm" id="pv-add-row">Add line item</button>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom:14px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th style="width:76px;" class="text-right">Qty</th>
+                  <th style="width:110px;" class="text-right">Rate</th>
+                  <th style="width:110px;" class="text-right">Amount</th>
+                  <th style="width:44px;"></th>
+                </tr>
+              </thead>
+              <tbody id="pv-items-body"></tbody>
+            </table>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end;">
+            <div style="width:100%; max-width:300px; font-size:14px;">
+              <div style="display:flex; justify-content:space-between; padding:4px 0;">
+                <span style="color:var(--ink-secondary);">Subtotal</span>
+                <span class="mono" id="pv-subtotal">Rs. 0.00</span>
+              </div>
+              <div id="pv-cgst-row" style="display:flex; justify-content:space-between; padding:4px 0;">
+                <span style="color:var(--ink-secondary);" id="pv-cgst-label">CGST (9%)</span>
+                <span class="mono" id="pv-cgst">Rs. 0.00</span>
+              </div>
+              <div id="pv-sgst-row" style="display:flex; justify-content:space-between; padding:4px 0;">
+                <span style="color:var(--ink-secondary);" id="pv-sgst-label">SGST (9%)</span>
+                <span class="mono" id="pv-sgst">Rs. 0.00</span>
+              </div>
+              <div id="pv-igst-row" class="hidden" style="display:flex; justify-content:space-between; padding:4px 0;">
+                <span style="color:var(--ink-secondary);" id="pv-igst-label">IGST (18%)</span>
+                <span class="mono" id="pv-igst">Rs. 0.00</span>
+              </div>
+              <div style="display:flex; justify-content:space-between; padding:8px 0 0; margin-top:6px; border-top:1px solid var(--border-strong); font-weight:700;">
+                <span>Grand Total</span>
+                <span class="mono" style="color:var(--accent);" id="pv-grand-total">Rs. 0.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="workflow-list" aria-label="How InvoiceDesk works">
+        <div class="workflow-row">
+          <div class="workflow-step">01 / Tax Logic</div>
+          <div>
+            <strong>Automatic CGST, SGST, and IGST splits</strong>
+            <p class="page-subtitle">When your business state matches the client state, tax splits equally into CGST and SGST. Across state lines, IGST applies automatically with exact 2-decimal rounding.</p>
+          </div>
+        </div>
+        <div class="workflow-row">
+          <div class="workflow-step">02 / PDF &amp; Mail</div>
+          <div>
+            <strong>Printable PDFs with Indian Rupees in words</strong>
+            <p class="page-subtitle">Every invoice exports to a clean A4 PDF carrying your GSTIN, bank and UPI details, line-item table, and rupee amount in words, ready to download or email directly.</p>
+          </div>
+        </div>
+        <div class="workflow-row">
+          <div class="workflow-step">03 / Reminders</div>
+          <div>
+            <strong>Scheduled follow-ups without duplicates</strong>
+            <p class="page-subtitle">A daily background job emails clients 3 days before the due date, on the due date, and every 3 days overdue up to 3 times, logging every delivery status per invoice.</p>
+          </div>
+        </div>
+        <div class="workflow-row">
+          <div class="workflow-step">04 / Ledger</div>
+          <div>
+            <strong>Monthly earnings and overdue tracking</strong>
+            <p class="page-subtitle">See collected income over the last 6 months, pending balances, and overdue client totals in one place.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="app-footer"></div>
+  </div>
+
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    renderAppShell("landing");
+
+    if (TokenStore.getToken()) {
+      const primary = document.getElementById("hero-primary-cta");
+      const secondary = document.getElementById("hero-secondary-cta");
+      primary.textContent = "Open dashboard";
+      primary.href = "/dashboard.html";
+      secondary.textContent = "Create invoice";
+      secondary.href = "/invoice-builder.html";
+    }
+
+    const previewItems = [
+      { description: "Web Application Architecture", quantity: 1, rate: 28000 },
+      { description: "UI Design & Prototyping", quantity: 8, rate: 1500 }
+    ];
+
+    const fState = document.getElementById("pv-freelancer-state");
+    const cState = document.getElementById("pv-client-state");
+    const rateSelect = document.getElementById("pv-gst-rate");
+    const tbody = document.getElementById("pv-items-body");
+
+    populateStateSelect(fState, "Maharashtra");
+    populateStateSelect(cState, "Maharashtra");
+
+    function renderPreviewRows() {
+      tbody.innerHTML = "";
+      previewItems.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input type="text" value="${escapeHtml(item.description)}" data-idx="${idx}" data-field="description"></td>
+          <td><input type="number" min="0.01" step="0.5" value="${item.quantity}" class="text-right mono" data-idx="${idx}" data-field="quantity"></td>
+          <td><input type="number" min="0" step="100" value="${item.rate}" class="text-right mono" data-idx="${idx}" data-field="rate"></td>
+          <td class="text-right mono" data-amount-idx="${idx}">${formatINR(roundTwo(item.quantity * item.rate))}</td>
+          <td class="text-right">
+            <button type="button" class="btn btn-ghost btn-sm" data-remove-idx="${idx}" title="Remove row">x</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      recalcPreview();
+    }
+
+    function recalcPreview() {
+      let subtotal = 0;
+      previewItems.forEach((item, idx) => {
+        const line = roundTwo((Number(item.quantity) || 0) * (Number(item.rate) || 0));
+        subtotal = roundTwo(subtotal + line);
+        const cell = tbody.querySelector(`[data-amount-idx="${idx}"]`);
+        if (cell) cell.textContent = formatINR(line);
+      });
+
+      const gstRate = Number(rateSelect.value || 0);
+      const totalTax = roundTwo((subtotal * gstRate) / 100);
+      const intra = fState.value && cState.value && fState.value.toLowerCase() === cState.value.toLowerCase();
+
+      const badge = document.getElementById("preview-regime-badge");
+      const cgstRow = document.getElementById("pv-cgst-row");
+      const sgstRow = document.getElementById("pv-sgst-row");
+      const igstRow = document.getElementById("pv-igst-row");
+
+      if (intra) {
+        const halfRate = gstRate / 2;
+        const cgst = roundTwo(totalTax / 2);
+        const sgst = roundTwo(totalTax - cgst);
+        badge.textContent = "Intra-State (CGST + SGST)";
+        cgstRow.classList.remove("hidden");
+        sgstRow.classList.remove("hidden");
+        igstRow.classList.add("hidden");
+        document.getElementById("pv-cgst-label").textContent = `CGST (${halfRate}%)`;
+        document.getElementById("pv-sgst-label").textContent = `SGST (${halfRate}%)`;
+        document.getElementById("pv-cgst").textContent = formatINR(cgst);
+        document.getElementById("pv-sgst").textContent = formatINR(sgst);
+      } else {
+        badge.textContent = "Inter-State (IGST)";
+        cgstRow.classList.add("hidden");
+        sgstRow.classList.add("hidden");
+        igstRow.classList.remove("hidden");
+        document.getElementById("pv-igst-label").textContent = `IGST (${gstRate}%)`;
+        document.getElementById("pv-igst").textContent = formatINR(totalTax);
+      }
+
+      document.getElementById("pv-subtotal").textContent = formatINR(subtotal);
+      document.getElementById("pv-grand-total").textContent = formatINR(roundTwo(subtotal + totalTax));
+    }
+
+    tbody.addEventListener("input", (e) => {
+      const idx = e.target.getAttribute("data-idx");
+      const field = e.target.getAttribute("data-field");
+      if (idx === null || !field) return;
+      previewItems[idx][field] = field === "description" ? e.target.value : Number(e.target.value);
+      recalcPreview();
+    });
+
+    tbody.addEventListener("click", (e) => {
+      const idx = e.target.getAttribute("data-remove-idx");
+      if (idx === null) return;
+      if (previewItems.length === 1) {
+        showToast("Keep at least one line item in the preview.", true);
+        return;
+      }
+      previewItems.splice(Number(idx), 1);
+      renderPreviewRows();
+    });
+
+    document.getElementById("pv-add-row").addEventListener("click", () => {
+      previewItems.push({ description: "Additional Consulting Hours", quantity: 2, rate: 1200 });
+      renderPreviewRows();
+    });
+
+    [fState, cState, rateSelect].forEach((el) => el.addEventListener("change", recalcPreview));
+    renderPreviewRows();
+  </script>
+</body>
+</html>

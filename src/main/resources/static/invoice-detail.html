@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Detail | InvoiceDesk</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title" id="detail-title">Invoice</h1>
+          <p class="page-subtitle" id="detail-subtitle">Loading invoice details...</p>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;" id="detail-actions"></div>
+      </div>
+
+      <div id="detail-skeleton" class="panel">
+        <div class="skeleton skeleton-line lg"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line"></div>
+      </div>
+
+      <div id="detail-content" class="two-col-split hidden">
+        <!-- Left: Invoice Sheet -->
+        <section class="invoice-sheet">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:22px; flex-wrap:wrap;">
+            <div>
+              <img id="seller-logo" src="" alt="Business logo" class="hidden" style="max-height:46px; max-width:140px; margin-bottom:8px; display:block;">
+              <h2 style="font-size:20px;" id="seller-name"></h2>
+              <div class="field-hint" id="seller-meta"></div>
+            </div>
+            <div style="text-align:right;">
+              <div class="mono" style="font-size:18px; font-weight:600;" id="inv-number"></div>
+              <div style="margin:4px 0 6px;"><span id="inv-status-badge" class="badge"></span></div>
+              <div class="field-hint" id="inv-dates"></div>
+            </div>
+          </div>
+
+          <div class="equal-split" style="margin-bottom:20px; padding:14px; background-color:var(--bg-paper); border:1px solid var(--border-hairline);">
+            <div>
+              <div class="metric-label">Bill To</div>
+              <div style="font-weight:600; margin-top:4px;" id="client-name"></div>
+              <div class="field-hint" id="client-meta"></div>
+            </div>
+            <div>
+              <div class="metric-label">Tax &amp; Payment Status</div>
+              <div style="margin-top:4px; font-size:14px;" id="tax-summary-text"></div>
+              <div class="field-hint" id="payment-summary-text" style="margin-top:4px;"></div>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Description</th>
+                  <th class="text-right">Qty</th>
+                  <th class="text-right">Rate</th>
+                  <th class="text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="detail-items-body"></tbody>
+            </table>
+          </div>
+
+          <div class="equal-split" style="align-items:end;">
+            <div>
+              <div class="metric-label">Amount in Words</div>
+              <p style="margin:4px 0 0; font-weight:600; font-size:14px;" id="amount-words"></p>
+              <div id="inv-notes-wrap" class="hidden" style="margin-top:12px;">
+                <div class="metric-label">Notes</div>
+                <p style="margin:4px 0 0; font-size:13.5px; color:var(--ink-secondary);" id="inv-notes"></p>
+              </div>
+            </div>
+            <div style="font-size:14px;">
+              <div style="display:flex; justify-content:space-between; padding:4px 0;">
+                <span style="color:var(--ink-secondary);">Subtotal</span>
+                <span class="mono" id="d-subtotal"></span>
+              </div>
+              <div id="d-cgst-row" style="display:flex; justify-content:space-between; padding:4px 0;">
+                <span style="color:var(--ink-secondary);" id="d-cgst-label">CGST</span>
+                <span class="mono" id="d-cgst"></span>
+              </div>
+              <div id="d-sgst-row" style="display:flex; justify-content:space-between; padding:4px 0;">
+                <span style="color:var(--ink-secondary);" id="d-sgst-label">SGST</span>
+                <span class="mono" id="d-sgst"></span>
+              </div>
+              <div id="d-igst-row" class="hidden" style="display:flex; justify-content:space-between; padding:4px 0;">
+                <span style="color:var(--ink-secondary);" id="d-igst-label">IGST</span>
+                <span class="mono" id="d-igst"></span>
+              </div>
+              <div style="display:flex; justify-content:space-between; padding-top:8px; margin-top:6px; border-top:1px solid var(--border-strong); font-weight:700; font-size:16px;">
+                <span>Grand Total</span>
+                <span class="mono" style="color:var(--accent);" id="d-grand"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Reminders & History -->
+        <aside style="display:flex; flex-direction:column; gap:18px;">
+          <div class="panel">
+            <h2 style="font-size:20px; margin-bottom:10px;">Reminder Settings</h2>
+            <p class="field-hint" style="margin:0 0 12px;">
+              Scheduled daily at 09:00: 3 days before due date, on due date, and every 3 days after (max 3 overdue reminders).
+            </p>
+            <form id="reminder-settings-form" style="display:flex; flex-direction:column; gap:12px;">
+              <label style="cursor:pointer;">
+                <input type="checkbox" id="r-enabled" style="width:auto; margin-right:6px;">
+                Send automatic payment reminders for this invoice
+              </label>
+              <div class="form-field">
+                <label for="r-template">Email template</label>
+                <textarea id="r-template" rows="5"></textarea>
+              </div>
+              <button type="submit" class="btn btn-secondary btn-sm" id="save-reminder-btn">Save reminder settings</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h2 style="font-size:20px;">Reminder History</h2>
+            </div>
+            <div id="logs-wrap" class="table-wrap hidden">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Milestone</th>
+                    <th>Status</th>
+                    <th>Timestamp</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-body"></tbody>
+              </table>
+            </div>
+            <p id="logs-empty" class="page-subtitle">No reminders have been sent or attempted for this invoice yet.</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <div id="app-footer"></div>
+  </div>
+
+  <!-- Mark as Paid Modal -->
+  <div class="modal-backdrop" id="pay-modal">
+    <div class="modal-dialog" style="max-width:420px;">
+      <div class="modal-header">
+        <h2 style="font-size:22px;">Mark Invoice as Paid</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="close-pay-modal">Close</button>
+      </div>
+      <form id="pay-form" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="form-field">
+          <label for="pay-date">Payment date</label>
+          <input type="date" id="pay-date" required>
+        </div>
+        <div class="form-field">
+          <label for="pay-mode">Payment mode</label>
+          <select id="pay-mode" required>
+            <option value="UPI">UPI</option>
+            <option value="BANK_TRANSFER">Bank Transfer</option>
+            <option value="CASH">Cash</option>
+            <option value="OTHER">Other</option>
+          </select>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn btn-secondary" id="cancel-pay-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="confirm-pay-btn">Confirm payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Email PDF Modal -->
+  <div class="modal-backdrop" id="email-modal">
+    <div class="modal-dialog" style="max-width:480px;">
+      <div class="modal-header">
+        <h2 style="font-size:22px;">Email Invoice PDF</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="close-email-modal">Close</button>
+      </div>
+      <form id="email-form" style="display:flex; flex-direction:column; gap:14px;">
+        <div class="form-field">
+          <label for="email-to">Recipient</label>
+          <input type="email" id="email-to" readonly>
+        </div>
+        <div class="form-field">
+          <label for="email-msg">Message</label>
+          <textarea id="email-msg" rows="4"></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn btn-secondary" id="cancel-email-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="send-email-btn">Send PDF</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    let invoiceId = null;
+    let currentInvoice = null;
+    let sellerProfile = null;
+
+    if (requireAuth()) {
+      renderAppShell("invoices");
+      const params = new URLSearchParams(window.location.search);
+      invoiceId = params.get("id");
+      if (!invoiceId) {
+        window.location.href = "/invoices.html";
+      } else {
+        loadDetail();
+      }
+    }
+
+    async function loadDetail() {
+      try {
+        const [inv, prof] = await Promise.all([
+          apiFetch(`/api/invoices/${invoiceId}`),
+          apiFetch("/api/profile")
+        ]);
+        currentInvoice = inv;
+        sellerProfile = prof;
+        document.getElementById("detail-skeleton").classList.add("hidden");
+        document.getElementById("detail-content").classList.remove("hidden");
+        renderInvoiceDetail();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderInvoiceDetail() {
+      const inv = currentInvoice;
+      const prof = sellerProfile;
+
+      document.getElementById("detail-title").textContent = inv.invoiceNumber;
+      document.getElementById("detail-subtitle").textContent =
+        `${inv.client.name} | Issued ${formatDateDisplay(inv.issueDate)}`;
+
+      // Action buttons
+      const actions = document.getElementById("detail-actions");
+      actions.innerHTML = "";
+
+      const pdfBtn = document.createElement("button");
+      pdfBtn.className = "btn btn-secondary btn-sm";
+      pdfBtn.innerHTML = `${SVG_ICONS.download} Download PDF`;
+      pdfBtn.onclick = downloadInvoicePdf;
+      actions.appendChild(pdfBtn);
+
+      const mailBtn = document.createElement("button");
+      mailBtn.className = "btn btn-secondary btn-sm";
+      mailBtn.innerHTML = `${SVG_ICONS.mail} Email PDF`;
+      mailBtn.onclick = openEmailModal;
+      actions.appendChild(mailBtn);
+
+      if (inv.status === "DRAFT") {
+        const editLink = document.createElement("a");
+        editLink.className = "btn btn-secondary btn-sm";
+        editLink.href = `/invoice-builder.html?id=${inv.id}`;
+        editLink.textContent = "Edit draft";
+        actions.appendChild(editLink);
+
+        const issueBtn = document.createElement("button");
+        issueBtn.className = "btn btn-primary btn-sm";
+        issueBtn.textContent = "Issue invoice";
+        issueBtn.onclick = issueDraft;
+        actions.appendChild(issueBtn);
+      }
+
+      if (inv.status === "PENDING" || inv.status === "OVERDUE") {
+        const payBtn = document.createElement("button");
+        payBtn.className = "btn btn-primary btn-sm";
+        payBtn.textContent = "Mark as paid";
+        payBtn.onclick = openPayModal;
+        actions.appendChild(payBtn);
+      }
+
+      if (inv.status !== "PAID") {
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn btn-danger btn-sm";
+        delBtn.textContent = "Delete";
+        delBtn.onclick = deleteCurrentInvoice;
+        actions.appendChild(delBtn);
+      }
+
+      // Seller block
+      const logoImg = document.getElementById("seller-logo");
+      if (prof.logoBase64) {
+        logoImg.src = prof.logoBase64;
+        logoImg.classList.remove("hidden");
+      } else {
+        logoImg.classList.add("hidden");
+      }
+      document.getElementById("seller-name").textContent = prof.businessName;
+      document.getElementById("seller-meta").innerHTML = [
+        prof.address ? escapeHtml(prof.address) : "",
+        `State: ${escapeHtml(prof.state)}`,
+        prof.gstin ? `GSTIN: ${escapeHtml(prof.gstin)}` : ""
+      ].filter(Boolean).join("<br>");
+
+      document.getElementById("inv-number").textContent = inv.invoiceNumber;
+      const badge = document.getElementById("inv-status-badge");
+      badge.className = `badge badge-${inv.status}`;
+      badge.textContent = inv.status;
+      document.getElementById("inv-dates").innerHTML =
+        `Issue: ${formatDateDisplay(inv.issueDate)}<br>Due: ${formatDateDisplay(inv.dueDate)}`;
+
+      // Client block
+      document.getElementById("client-name").textContent = inv.client.name;
+      document.getElementById("client-meta").innerHTML = [
+        inv.client.address ? escapeHtml(inv.client.address) : "",
+        `State: ${escapeHtml(inv.client.state)}`,
+        inv.client.gstin ? `GSTIN: ${escapeHtml(inv.client.gstin)}` : "",
+        escapeHtml(inv.client.email)
+      ].filter(Boolean).join("<br>");
+
+      document.getElementById("tax-summary-text").textContent = inv.intraState
+        ? `Intra-State (${Number(inv.gstRate)}% GST split into CGST + SGST)`
+        : `Inter-State (${Number(inv.gstRate)}% IGST)`;
+
+      const paySummary = document.getElementById("payment-summary-text");
+      if (inv.status === "PAID") {
+        paySummary.textContent = `Paid on ${formatDateDisplay(inv.paymentDate)} via ${inv.paymentMode.replace("_", " ")}`;
+      } else if (inv.status === "DRAFT") {
+        paySummary.textContent = "Draft is editable until issued.";
+      } else {
+        paySummary.textContent = "Invoice is locked for editing.";
+      }
+
+      // Line items
+      document.getElementById("detail-items-body").innerHTML = inv.items.map((it, idx) => `
+        <tr>
+          <td class="mono">${idx + 1}</td>
+          <td>${escapeHtml(it.description)}</td>
+          <td class="text-right mono">${Number(it.quantity)}</td>
+          <td class="text-right mono">${formatINR(it.rate)}</td>
+          <td class="text-right mono">${formatINR(it.amount)}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("amount-words").textContent = inv.amountInWords || "";
+      if (inv.notes) {
+        document.getElementById("inv-notes-wrap").classList.remove("hidden");
+        document.getElementById("inv-notes").textContent = inv.notes;
+      }
+
+      document.getElementById("d-subtotal").textContent = formatINR(inv.subtotal);
+      if (inv.intraState) {
+        const half = Number(inv.gstRate) / 2;
+        document.getElementById("d-cgst-row").classList.remove("hidden");
+        document.getElementById("d-sgst-row").classList.remove("hidden");
+        document.getElementById("d-igst-row").classList.add("hidden");
+        document.getElementById("d-cgst-label").textContent = `CGST (${half}%)`;
+        document.getElementById("d-sgst-label").textContent = `SGST (${half}%)`;
+        document.getElementById("d-cgst").textContent = formatINR(inv.cgstAmount);
+        document.getElementById("d-sgst").textContent = formatINR(inv.sgstAmount);
+      } else {
+        document.getElementById("d-cgst-row").classList.add("hidden");
+        document.getElementById("d-sgst-row").classList.add("hidden");
+        document.getElementById("d-igst-row").classList.remove("hidden");
+        document.getElementById("d-igst-label").textContent = `IGST (${Number(inv.gstRate)}%)`;
+        document.getElementById("d-igst").textContent = formatINR(inv.igstAmount);
+      }
+      document.getElementById("d-grand").textContent = formatINR(inv.grandTotal);
+
+      // Reminder settings & logs
+      const rEnabled = document.getElementById("r-enabled");
+      const rTemplate = document.getElementById("r-template");
+      const saveRemBtn = document.getElementById("save-reminder-btn");
+      rEnabled.checked = inv.remindersEnabled;
+      rTemplate.value = inv.reminderTemplate || "";
+      const lockedForReminders = inv.status === "PAID";
+      rEnabled.disabled = lockedForReminders;
+      rTemplate.disabled = lockedForReminders;
+      saveRemBtn.disabled = lockedForReminders;
+
+      const logsWrap = document.getElementById("logs-wrap");
+      const logsEmpty = document.getElementById("logs-empty");
+      const logsBody = document.getElementById("logs-body");
+      const logs = inv.reminderLogs || [];
+      if (!logs.length) {
+        logsWrap.classList.add("hidden");
+        logsEmpty.classList.remove("hidden");
+      } else {
+        logsWrap.classList.remove("hidden");
+        logsEmpty.classList.add("hidden");
+        logsBody.innerHTML = logs.map((l) => `
+          <tr>
+            <td>
+              <div style="font-weight:600; font-size:13px;">${escapeHtml(l.reminderType)}</div>
+              ${l.errorMessage ? `<div class="field-hint">${escapeHtml(l.errorMessage)}</div>` : ""}
+            </td>
+            <td><span class="badge badge-${l.status}">${l.status}</span></td>
+            <td class="mono" style="font-size:12px;">${escapeHtml((l.sentAt || "").replace("T", " ").slice(0, 16))}</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    async function downloadInvoicePdf() {
+      try {
+        const blob = await apiFetch(`/api/invoices/${invoiceId}/pdf`);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${currentInvoice.invoiceNumber}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function issueDraft() {
+      try {
+        await apiFetch(`/api/invoices/${invoiceId}/issue`, { method: "POST" });
+        showToast("Invoice issued.");
+        loadDetail();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function deleteCurrentInvoice() {
+      if (!confirm(`Delete invoice ${currentInvoice.invoiceNumber}?`)) return;
+      try {
+        await apiFetch(`/api/invoices/${invoiceId}`, { method: "DELETE" });
+        showToast("Invoice deleted.");
+        window.location.href = "/invoices.html";
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // Pay modal
+    const payModal = document.getElementById("pay-modal");
+    function openPayModal() {
+      document.getElementById("pay-date").value = new Date().toISOString().slice(0, 10);
+      payModal.classList.add("open");
+    }
+    document.getElementById("close-pay-modal").onclick = () => payModal.classList.remove("open");
+    document.getElementById("cancel-pay-modal").onclick = () => payModal.classList.remove("open");
+
+    document.getElementById("pay-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("confirm-pay-btn");
+      btn.disabled = true;
+      try {
+        await apiFetch(`/api/invoices/${invoiceId}/pay`, {
+          method: "POST",
+          body: JSON.stringify({
+            paymentDate: document.getElementById("pay-date").value,
+            paymentMode: document.getElementById("pay-mode").value
+          })
+        });
+        payModal.classList.remove("open");
+        showToast("Invoice marked as paid.");
+        loadDetail();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Email modal
+    const emailModal = document.getElementById("email-modal");
+    function openEmailModal() {
+      document.getElementById("email-to").value = currentInvoice.client.email;
+      document.getElementById("email-msg").value =
+        `Dear ${currentInvoice.client.name},\n\nPlease find attached invoice ${currentInvoice.invoiceNumber} for ${formatINR(currentInvoice.grandTotal)}, due on ${formatDateDisplay(currentInvoice.dueDate)}.\n\nThank you,\n${sellerProfile.businessName}`;
+      emailModal.classList.add("open");
+    }
+    document.getElementById("close-email-modal").onclick = () => emailModal.classList.remove("open");
+    document.getElementById("cancel-email-modal").onclick = () => emailModal.classList.remove("open");
+
+    document.getElementById("email-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("send-email-btn");
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      try {
+        const res = await apiFetch(`/api/invoices/${invoiceId}/email`, {
+          method: "POST",
+          body: JSON.stringify({ message: document.getElementById("email-msg").value })
+        });
+        emailModal.classList.remove("open");
+        showToast(res.message, !res.sent);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send PDF";
+      }
+    });
+
+    // Reminder settings save
+    document.getElementById("reminder-settings-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("save-reminder-btn");
+      btn.disabled = true;
+      try {
+        await apiFetch(`/api/invoices/${invoiceId}/reminders`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            remindersEnabled: document.getElementById("r-enabled").checked,
+            reminderTemplate: document.getElementById("r-template").value
+          })
+        });
+        showToast("Reminder settings saved.");
+        loadDetail();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

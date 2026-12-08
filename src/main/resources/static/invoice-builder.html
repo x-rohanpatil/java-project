@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Builder | InvoiceDesk</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title" id="builder-title">New GST Invoice</h1>
+          <p class="page-subtitle" id="builder-subtitle">Totals and CGST/SGST vs IGST calculate live as you type.</p>
+        </div>
+        <a href="/invoices.html" class="btn btn-secondary btn-sm">Back to invoices</a>
+      </div>
+
+      <div id="builder-error" class="alert alert-error hidden"></div>
+
+      <div class="two-col-split">
+        <form id="invoice-form" class="panel" style="display:flex; flex-direction:column; gap:18px;">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="inv-client">Client</label>
+              <select id="inv-client" required>
+                <option value="">Select a client</option>
+              </select>
+              <span class="field-hint">Need to add someone? <a href="/clients.html">Manage clients</a></span>
+            </div>
+
+            <div class="form-field">
+              <label for="inv-issue-date">Issue date</label>
+              <input type="date" id="inv-issue-date" required>
+            </div>
+
+            <div class="form-field">
+              <label for="inv-due-date">Due date</label>
+              <input type="date" id="inv-due-date" required>
+            </div>
+
+            <div class="form-field">
+              <label for="inv-gst-rate">GST rate</label>
+              <select id="inv-gst-rate">
+                <option value="0">0%</option>
+                <option value="5">5%</option>
+                <option value="12">12%</option>
+                <option value="18" selected>18% (Default)</option>
+                <option value="28">28%</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label>Tax split rule</label>
+              <div id="tax-regime-note" class="panel-tight mono" style="padding:9px 11px; font-size:13px;">
+                Select a client to detect state
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <label style="margin:0;">Line Items</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="add-item-btn">Add item</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Description</th>
+                    <th style="width:82px;" class="text-right">Qty</th>
+                    <th style="width:120px;" class="text-right">Rate (Rs.)</th>
+                    <th style="width:120px;" class="text-right">Amount</th>
+                    <th style="width:44px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="items-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="inv-notes">Notes or payment terms (optional)</label>
+            <textarea id="inv-notes" rows="2" placeholder="Bank transfer preferred within 14 days."></textarea>
+          </div>
+
+          <div class="panel-tight" style="background-color:var(--bg-paper);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px;">
+              <label for="inv-reminders-enabled" style="margin:0; cursor:pointer;">
+                <input type="checkbox" id="inv-reminders-enabled" checked style="width:auto; margin-right:6px;">
+                Enable automated payment reminders
+              </label>
+              <span class="field-hint">3d before, on due date, +3d, +6d, +9d</span>
+            </div>
+            <div class="form-field">
+              <label for="inv-reminder-template">Reminder email template</label>
+              <textarea id="inv-reminder-template" rows="4"></textarea>
+              <span class="field-hint">Placeholders: {{clientName}}, {{invoiceNumber}}, {{issueDate}}, {{dueDate}}, {{grandTotal}}, {{businessName}}</span>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-secondary" id="save-draft-btn">Save as draft</button>
+            <button type="submit" class="btn btn-primary" id="issue-invoice-btn">Save &amp; issue invoice</button>
+          </div>
+        </form>
+
+        <!-- Live Totals Preview Sheet -->
+        <aside class="invoice-sheet" style="position:sticky; top:82px;">
+          <p class="workflow-step" style="margin-bottom:4px;">Live Total Preview</p>
+          <h2 style="font-size:22px; margin-bottom:14px;" id="summary-client-name">Select a client</h2>
+
+          <div style="font-size:13px; color:var(--ink-secondary); margin-bottom:14px;">
+            <div>Your state: <strong id="summary-seller-state">-</strong></div>
+            <div>Client state: <strong id="summary-client-state">-</strong></div>
+          </div>
+
+          <div style="border-top:1px solid var(--border-hairline); padding-top:12px; display:flex; flex-direction:column; gap:8px; font-size:14px;">
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:var(--ink-secondary);">Subtotal</span>
+              <span class="mono" id="sum-subtotal">Rs. 0.00</span>
+            </div>
+            <div id="sum-cgst-row" style="display:flex; justify-content:space-between;">
+              <span style="color:var(--ink-secondary);" id="sum-cgst-label">CGST (9%)</span>
+              <span class="mono" id="sum-cgst">Rs. 0.00</span>
+            </div>
+            <div id="sum-sgst-row" style="display:flex; justify-content:space-between;">
+              <span style="color:var(--ink-secondary);" id="sum-sgst-label">SGST (9%)</span>
+              <span class="mono" id="sum-sgst">Rs. 0.00</span>
+            </div>
+            <div id="sum-igst-row" class="hidden" style="display:flex; justify-content:space-between;">
+              <span style="color:var(--ink-secondary);" id="sum-igst-label">IGST (18%)</span>
+              <span class="mono" id="sum-igst">Rs. 0.00</span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:var(--ink-secondary);">Total Tax</span>
+              <span class="mono" id="sum-tax">Rs. 0.00</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; padding-top:10px; border-top:1px solid var(--border-strong); font-size:17px; font-weight:700;">
+              <span>Grand Total</span>
+              <span class="mono" style="color:var(--accent);" id="sum-grand">Rs. 0.00</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <div id="app-footer"></div>
+  </div>
+
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    let editingId = null;
+    let clients = [];
+    let profile = null;
+    let items = [{ description: "", quantity: 1, rate: 0 }];
+
+    if (requireAuth()) {
+      renderAppShell("builder");
+      initBuilder();
+    }
+
+    async function initBuilder() {
+      const params = new URLSearchParams(window.location.search);
+      editingId = params.get("id");
+
+      const today = new Date();
+      const due = new Date(today);
+      due.setDate(due.getDate() + 14);
+      document.getElementById("inv-issue-date").value = today.toISOString().slice(0, 10);
+      document.getElementById("inv-due-date").value = due.toISOString().slice(0, 10);
+
+      try {
+        const [prof, clientList] = await Promise.all([
+          apiFetch("/api/profile"),
+          apiFetch("/api/clients")
+        ]);
+        profile = prof;
+        clients = clientList;
+        TokenStore.saveUser(prof);
+
+        document.getElementById("summary-seller-state").textContent = prof.state || "-";
+        document.getElementById("inv-reminder-template").value = prof.defaultReminderTemplate || "";
+
+        const clientSelect = document.getElementById("inv-client");
+        clients.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.id;
+          opt.textContent = `${c.name} (${c.state})`;
+          clientSelect.appendChild(opt);
+        });
+
+        if (editingId) {
+          const inv = await apiFetch(`/api/invoices/${editingId}`);
+          if (inv.status !== "DRAFT") {
+            showToast("Only DRAFT invoices can be edited.", true);
+            window.location.href = `/invoice-detail.html?id=${editingId}`;
+            return;
+          }
+          document.getElementById("builder-title").textContent = `Edit Draft ${inv.invoiceNumber}`;
+          document.getElementById("builder-subtitle").textContent = "Modify line items, dates, or GST slab before issuing.";
+          clientSelect.value = inv.client.id;
+          document.getElementById("inv-issue-date").value = inv.issueDate;
+          document.getElementById("inv-due-date").value = inv.dueDate;
+          document.getElementById("inv-gst-rate").value = String(Number(inv.gstRate));
+          document.getElementById("inv-notes").value = inv.notes || "";
+          document.getElementById("inv-reminders-enabled").checked = inv.remindersEnabled;
+          document.getElementById("inv-reminder-template").value = inv.reminderTemplate || prof.defaultReminderTemplate || "";
+          items = inv.items.map((it) => ({
+            description: it.description,
+            quantity: Number(it.quantity),
+            rate: Number(it.rate)
+          }));
+        }
+
+        renderItems();
+        recalcTotals();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderItems() {
+      const tbody = document.getElementById("items-body");
+      tbody.innerHTML = "";
+      items.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input type="text" required placeholder="Service description" value="${escapeHtml(item.description)}" data-idx="${idx}" data-field="description"></td>
+          <td><input type="number" required min="0.01" step="0.01" value="${item.quantity}" class="text-right mono" data-idx="${idx}" data-field="quantity"></td>
+          <td><input type="number" required min="0" step="0.01" value="${item.rate}" class="text-right mono" data-idx="${idx}" data-field="rate"></td>
+          <td class="text-right mono" data-line-idx="${idx}">${formatINR(roundTwo(item.quantity * item.rate))}</td>
+          <td class="text-right">
+            <button type="button" class="btn btn-ghost btn-sm" data-del-idx="${idx}" title="Remove">x</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function recalcTotals() {
+      let subtotal = 0;
+      items.forEach((it, idx) => {
+        const amount = roundTwo((Number(it.quantity) || 0) * (Number(it.rate) || 0));
+        subtotal = roundTwo(subtotal + amount);
+        const cell = document.querySelector(`[data-line-idx="${idx}"]`);
+        if (cell) cell.textContent = formatINR(amount);
+      });
+
+      const selectedClientId = Number(document.getElementById("inv-client").value);
+      const selectedClient = clients.find((c) => c.id === selectedClientId);
+
+      const clientNameEl = document.getElementById("summary-client-name");
+      const clientStateEl = document.getElementById("summary-client-state");
+      const regimeNoteEl = document.getElementById("tax-regime-note");
+
+      let intraState = true;
+      if (selectedClient && profile) {
+        clientNameEl.textContent = selectedClient.name;
+        clientStateEl.textContent = selectedClient.state;
+        intraState = selectedClient.state.trim().toLowerCase() === profile.state.trim().toLowerCase();
+        regimeNoteEl.textContent = intraState
+          ? `Intra-state (${profile.state}): CGST + SGST`
+          : `Inter-state (${profile.state} to ${selectedClient.state}): IGST`;
+      } else {
+        clientNameEl.textContent = "Select a client";
+        clientStateEl.textContent = "-";
+        regimeNoteEl.textContent = "Select a client to detect state";
+      }
+
+      const gstRate = Number(document.getElementById("inv-gst-rate").value || 0);
+      const totalTax = roundTwo((subtotal * gstRate) / 100);
+
+      const cgstRow = document.getElementById("sum-cgst-row");
+      const sgstRow = document.getElementById("sum-sgst-row");
+      const igstRow = document.getElementById("sum-igst-row");
+
+      if (intraState) {
+        const halfRate = gstRate / 2;
+        const cgst = roundTwo(totalTax / 2);
+        const sgst = roundTwo(totalTax - cgst);
+        cgstRow.classList.remove("hidden");
+        sgstRow.classList.remove("hidden");
+        igstRow.classList.add("hidden");
+        document.getElementById("sum-cgst-label").textContent = `CGST (${halfRate}%)`;
+        document.getElementById("sum-sgst-label").textContent = `SGST (${halfRate}%)`;
+        document.getElementById("sum-cgst").textContent = formatINR(cgst);
+        document.getElementById("sum-sgst").textContent = formatINR(sgst);
+      } else {
+        cgstRow.classList.add("hidden");
+        sgstRow.classList.add("hidden");
+        igstRow.classList.remove("hidden");
+        document.getElementById("sum-igst-label").textContent = `IGST (${gstRate}%)`;
+        document.getElementById("sum-igst").textContent = formatINR(totalTax);
+      }
+
+      document.getElementById("sum-subtotal").textContent = formatINR(subtotal);
+      document.getElementById("sum-tax").textContent = formatINR(totalTax);
+      document.getElementById("sum-grand").textContent = formatINR(roundTwo(subtotal + totalTax));
+    }
+
+    document.getElementById("items-body").addEventListener("input", (e) => {
+      const idx = e.target.getAttribute("data-idx");
+      const field = e.target.getAttribute("data-field");
+      if (idx === null || !field) return;
+      items[idx][field] = field === "description" ? e.target.value : Number(e.target.value);
+      recalcTotals();
+    });
+
+    document.getElementById("items-body").addEventListener("click", (e) => {
+      const idx = e.target.getAttribute("data-del-idx");
+      if (idx === null) return;
+      if (items.length === 1) {
+        showToast("At least one line item is required.", true);
+        return;
+      }
+      items.splice(Number(idx), 1);
+      renderItems();
+      recalcTotals();
+    });
+
+    document.getElementById("add-item-btn").addEventListener("click", () => {
+      items.push({ description: "", quantity: 1, rate: 0 });
+      renderItems();
+      recalcTotals();
+    });
+
+    document.getElementById("inv-client").addEventListener("change", recalcTotals);
+    document.getElementById("inv-gst-rate").addEventListener("change", recalcTotals);
+
+    async function submitInvoice(saveAsDraft) {
+      const errEl = document.getElementById("builder-error");
+      errEl.classList.add("hidden");
+
+      const clientId = document.getElementById("inv-client").value;
+      if (!clientId) {
+        errEl.textContent = "Please select a client before saving.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const payload = {
+        clientId: Number(clientId),
+        issueDate: document.getElementById("inv-issue-date").value,
+        dueDate: document.getElementById("inv-due-date").value,
+        gstRate: Number(document.getElementById("inv-gst-rate").value),
+        notes: document.getElementById("inv-notes").value.trim(),
+        saveAsDraft,
+        remindersEnabled: document.getElementById("inv-reminders-enabled").checked,
+        reminderTemplate: document.getElementById("inv-reminder-template").value,
+        items: items.map((it) => ({
+          description: (it.description || "").trim(),
+          quantity: Number(it.quantity),
+          rate: Number(it.rate)
+        }))
+      };
+
+      const draftBtn = document.getElementById("save-draft-btn");
+      const issueBtn = document.getElementById("issue-invoice-btn");
+      draftBtn.disabled = true;
+      issueBtn.disabled = true;
+
+      try {
+        let saved;
+        if (editingId) {
+          saved = await apiFetch(`/api/invoices/${editingId}`, {
+            method: "PUT",
+            body: JSON.stringify(payload)
+          });
+        } else {
+          saved = await apiFetch("/api/invoices", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+        }
+        window.location.href = `/invoice-detail.html?id=${saved.id}`;
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      } finally {
+        draftBtn.disabled = false;
+        issueBtn.disabled = false;
+      }
+    }
+
+    document.getElementById("save-draft-btn").addEventListener("click", () => submitInvoice(true));
+    document.getElementById("invoice-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitInvoice(false);
+    });
+  </script>
+</body>
+</html>

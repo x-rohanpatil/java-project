@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoices | InvoiceDesk</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Invoices</h1>
+          <p class="page-subtitle">Filter by client, payment status, or issue date range.</p>
+        </div>
+        <a href="/invoice-builder.html" class="btn btn-primary btn-sm">New invoice</a>
+      </div>
+
+      <form id="filter-form" class="panel-tight" style="margin-bottom:16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; align-items:end;">
+        <div class="form-field">
+          <label for="f-search">Search</label>
+          <input type="search" id="f-search" placeholder="Number or client">
+        </div>
+        <div class="form-field">
+          <label for="f-client">Client</label>
+          <select id="f-client"><option value="">All clients</option></select>
+        </div>
+        <div class="form-field">
+          <label for="f-status">Status</label>
+          <select id="f-status">
+            <option value="">All statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="PENDING">Pending</option>
+            <option value="OVERDUE">Overdue</option>
+            <option value="PAID">Paid</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="f-from">From date</label>
+          <input type="date" id="f-from">
+        </div>
+        <div class="form-field">
+          <label for="f-to">To date</label>
+          <input type="date" id="f-to">
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="reset-filters-btn">Reset</button>
+        </div>
+      </form>
+
+      <div id="invoices-skeleton" class="panel">
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line"></div>
+      </div>
+
+      <div id="invoices-table-wrap" class="table-wrap hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Client</th>
+              <th>Issue Date</th>
+              <th>Due Date</th>
+              <th>Status</th>
+              <th class="text-right">Total</th>
+              <th class="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="invoices-body"></tbody>
+        </table>
+      </div>
+
+      <div id="invoices-empty" class="panel hidden">
+        <p style="margin:0;">No invoices match your filters. <a href="/invoice-builder.html">Create a new invoice</a>.</p>
+      </div>
+    </main>
+
+    <div id="app-footer"></div>
+  </div>
+
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    if (requireAuth()) {
+      renderAppShell("invoices");
+      initInvoicesPage();
+    }
+
+    async function initInvoicesPage() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("status")) {
+        document.getElementById("f-status").value = params.get("status");
+      }
+      await loadClientFilter();
+      await loadInvoices();
+    }
+
+    async function loadClientFilter() {
+      try {
+        const clients = await apiFetch("/api/clients");
+        const select = document.getElementById("f-client");
+        clients.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.id;
+          opt.textContent = c.name;
+          select.appendChild(opt);
+        });
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function loadInvoices() {
+      document.getElementById("invoices-skeleton").classList.remove("hidden");
+      document.getElementById("invoices-table-wrap").classList.add("hidden");
+      document.getElementById("invoices-empty").classList.add("hidden");
+
+      const qs = new URLSearchParams();
+      const search = document.getElementById("f-search").value.trim();
+      const clientId = document.getElementById("f-client").value;
+      const status = document.getElementById("f-status").value;
+      const fromDate = document.getElementById("f-from").value;
+      const toDate = document.getElementById("f-to").value;
+
+      if (search) qs.set("search", search);
+      if (clientId) qs.set("clientId", clientId);
+      if (status) qs.set("status", status);
+      if (fromDate) qs.set("fromDate", fromDate);
+      if (toDate) qs.set("toDate", toDate);
+
+      try {
+        const invoices = await apiFetch("/api/invoices" + (qs.toString() ? "?" + qs.toString() : ""));
+        document.getElementById("invoices-skeleton").classList.add("hidden");
+        renderInvoices(invoices);
+      } catch (err) {
+        document.getElementById("invoices-skeleton").classList.add("hidden");
+        showToast(err.message, true);
+      }
+    }
+
+    function renderInvoices(invoices) {
+      const wrap = document.getElementById("invoices-table-wrap");
+      const empty = document.getElementById("invoices-empty");
+      const body = document.getElementById("invoices-body");
+
+      if (!invoices.length) {
+        empty.classList.remove("hidden");
+        return;
+      }
+
+      wrap.classList.remove("hidden");
+      body.innerHTML = invoices.map((inv) => `
+        <tr>
+          <td class="mono" style="font-weight:500;">
+            <a href="/invoice-detail.html?id=${inv.id}">${escapeHtml(inv.invoiceNumber)}</a>
+          </td>
+          <td>
+            <div style="font-weight:600;">${escapeHtml(inv.client.name)}</div>
+            <div class="field-hint">${inv.intraState ? "CGST + SGST" : "IGST"} (${Number(inv.gstRate)}%)</div>
+          </td>
+          <td>${formatDateDisplay(inv.issueDate)}</td>
+          <td>${formatDateDisplay(inv.dueDate)}</td>
+          <td><span class="badge badge-${inv.status}">${inv.status}</span></td>
+          <td class="text-right mono" style="font-weight:500;">${formatINR(inv.grandTotal)}</td>
+          <td class="text-right" style="white-space:nowrap;">
+            <a href="/invoice-detail.html?id=${inv.id}" class="btn btn-secondary btn-sm">Open</a>
+            ${inv.status === "DRAFT" ? `<a href="/invoice-builder.html?id=${inv.id}" class="btn btn-secondary btn-sm">Edit</a>` : ""}
+            <button type="button" class="btn btn-ghost btn-sm" onclick="downloadPdf(${inv.id}, '${escapeHtml(inv.invoiceNumber)}')">PDF</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    window.downloadPdf = async (id, invNumber) => {
+      try {
+        const blob = await apiFetch(`/api/invoices/${id}/pdf`);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${invNumber}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    };
+
+    document.getElementById("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      loadInvoices();
+    });
+
+    document.getElementById("reset-filters-btn").addEventListener("click", () => {
+      document.getElementById("filter-form").reset();
+      loadInvoices();
+    });
+  </script>
+</body>
+</html>

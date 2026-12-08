@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clients | InvoiceDesk</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <main class="main-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Clients</h1>
+          <p class="page-subtitle">Manage client billing addresses, states, and GSTIN details.</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="add-client-btn">Add client</button>
+      </div>
+
+      <div class="panel-tight" style="margin-bottom:16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+        <input type="search" id="client-search" placeholder="Search clients by name, email, or state" style="max-width:360px;">
+        <span class="field-hint" id="client-count-label"></span>
+      </div>
+
+      <div id="clients-skeleton" class="panel">
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-line"></div>
+      </div>
+
+      <div id="clients-table-wrap" class="table-wrap hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>Email &amp; Phone</th>
+              <th>State</th>
+              <th>GSTIN</th>
+              <th class="text-right">Invoices</th>
+              <th class="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="clients-body"></tbody>
+        </table>
+      </div>
+
+      <div id="clients-empty" class="panel hidden">
+        <p style="margin:0;">No clients found. Add your first client to start creating GST invoices.</p>
+      </div>
+    </main>
+
+    <div id="app-footer"></div>
+  </div>
+
+  <!-- Client Add/Edit Modal -->
+  <div class="modal-backdrop" id="client-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-title" style="font-size:22px;">Add Client</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="close-modal-btn">Close</button>
+      </div>
+      <div id="modal-error" class="alert alert-error hidden"></div>
+      <form id="client-form" class="form-grid">
+        <input type="hidden" id="client-id">
+        <div class="form-field">
+          <label for="c-name">Client or company name</label>
+          <input type="text" id="c-name" required>
+        </div>
+        <div class="form-field">
+          <label for="c-email">Billing email</label>
+          <input type="email" id="c-email" required>
+        </div>
+        <div class="form-field">
+          <label for="c-phone">Phone (optional)</label>
+          <input type="text" id="c-phone" placeholder="+91 98200 00000">
+        </div>
+        <div class="form-field">
+          <label for="c-state">State</label>
+          <select id="c-state" required></select>
+        </div>
+        <div class="form-field full">
+          <label for="c-gstin">GSTIN (optional)</label>
+          <input type="text" id="c-gstin" maxlength="15" style="text-transform:uppercase;" placeholder="29AABCU9603R1ZM">
+        </div>
+        <div class="form-field full">
+          <label for="c-address">Billing address (optional)</label>
+          <textarea id="c-address" rows="2"></textarea>
+        </div>
+        <div class="form-field full" style="flex-direction:row; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="save-client-btn">Save client</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/indian-states.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    if (requireAuth()) {
+      renderAppShell("clients");
+      loadClients();
+    }
+
+    let allClients = [];
+    const modal = document.getElementById("client-modal");
+    const modalError = document.getElementById("modal-error");
+
+    async function loadClients() {
+      try {
+        allClients = await apiFetch("/api/clients");
+        document.getElementById("clients-skeleton").classList.add("hidden");
+        renderClients();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderClients() {
+      const q = document.getElementById("client-search").value.trim().toLowerCase();
+      const filtered = allClients.filter((c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.state.toLowerCase().includes(q)
+      );
+
+      document.getElementById("client-count-label").textContent =
+        `${filtered.length} client${filtered.length === 1 ? "" : "s"}`;
+
+      const wrap = document.getElementById("clients-table-wrap");
+      const empty = document.getElementById("clients-empty");
+      const body = document.getElementById("clients-body");
+
+      if (!filtered.length) {
+        wrap.classList.add("hidden");
+        empty.classList.remove("hidden");
+        return;
+      }
+
+      empty.classList.add("hidden");
+      wrap.classList.remove("hidden");
+      body.innerHTML = filtered.map((c) => `
+        <tr>
+          <td>
+            <div style="font-weight:600;">${escapeHtml(c.name)}</div>
+            <div class="field-hint">${escapeHtml(c.address || "")}</div>
+          </td>
+          <td>
+            <div>${escapeHtml(c.email)}</div>
+            <div class="field-hint">${escapeHtml(c.phone || "")}</div>
+          </td>
+          <td>${escapeHtml(c.state)}</td>
+          <td class="mono">${escapeHtml(c.gstin || "Unregistered")}</td>
+          <td class="text-right mono">${c.invoiceCount}</td>
+          <td class="text-right" style="white-space:nowrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openEditModal(${c.id})">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deleteClient(${c.id})">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function openModal(client = null) {
+      modalError.classList.add("hidden");
+      document.getElementById("modal-title").textContent = client ? "Edit Client" : "Add Client";
+      document.getElementById("client-id").value = client ? client.id : "";
+      document.getElementById("c-name").value = client ? client.name : "";
+      document.getElementById("c-email").value = client ? client.email : "";
+      document.getElementById("c-phone").value = client ? (client.phone || "") : "";
+      document.getElementById("c-gstin").value = client ? (client.gstin || "") : "";
+      document.getElementById("c-address").value = client ? (client.address || "") : "";
+      populateStateSelect(document.getElementById("c-state"), client ? client.state : "Maharashtra");
+      modal.classList.add("open");
+    }
+
+    window.openEditModal = (id) => {
+      const client = allClients.find((c) => c.id === id);
+      if (client) openModal(client);
+    };
+
+    window.deleteClient = async (id) => {
+      if (!confirm("Delete this client?")) return;
+      try {
+        await apiFetch(`/api/clients/${id}`, { method: "DELETE" });
+        showToast("Client deleted.");
+        loadClients();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    };
+
+    function closeModal() {
+      modal.classList.remove("open");
+    }
+
+    document.getElementById("add-client-btn").addEventListener("click", () => openModal());
+    document.getElementById("close-modal-btn").addEventListener("click", closeModal);
+    document.getElementById("cancel-modal-btn").addEventListener("click", closeModal);
+    document.getElementById("client-search").addEventListener("input", renderClients);
+
+    document.getElementById("client-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      modalError.classList.add("hidden");
+      const id = document.getElementById("client-id").value;
+      const payload = {
+        name: document.getElementById("c-name").value.trim(),
+        email: document.getElementById("c-email").value.trim(),
+        phone: document.getElementById("c-phone").value.trim(),
+        state: document.getElementById("c-state").value,
+        gstin: document.getElementById("c-gstin").value.trim().toUpperCase(),
+        address: document.getElementById("c-address").value.trim()
+      };
+
+      const btn = document.getElementById("save-client-btn");
+      btn.disabled = true;
+      try {
+        if (id) {
+          await apiFetch(`/api/clients/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+          showToast("Client updated.");
+        } else {
+          await apiFetch("/api/clients", { method: "POST", body: JSON.stringify(payload) });
+          showToast("Client added.");
+        }
+        closeModal();
+        loadClients();
+      } catch (err) {
+        modalError.textContent = err.message;
+        modalError.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
