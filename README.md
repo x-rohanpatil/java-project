@@ -87,6 +87,22 @@ mvn spring-boot:run "-Dspring-boot.run.profiles=h2"
 
 Then open `http://localhost:8080`. The H2 profile requires no MySQL setup and serves the frontend copied from `../frontend`.
 
+### Local email testing with MailHog
+
+The H2 profile is configured to use a local MailHog SMTP server at `localhost:1025`. Start MailHog with Docker before testing invoice emails or reminders:
+
+```powershell
+docker run -d --name mailhog -p 1025:1025 -p 8025:8025 mailhog/mailhog
+```
+
+Open the MailHog inbox at `http://localhost:8025`. Emails sent by InvoiceDesk will appear there without being delivered to real recipients. If the container already exists, start it with:
+
+```powershell
+docker start mailhog
+```
+
+After starting MailHog, restart InvoiceDesk and use **Run reminder check** or **Email PDF**. A `Connection refused: localhost:1025` error means MailHog is not running or port `1025` is unavailable.
+
 For a packaged JAR:
 
 ```powershell
